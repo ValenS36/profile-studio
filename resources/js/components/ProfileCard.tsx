@@ -1,5 +1,5 @@
 import { useRef, type CSSProperties } from 'react';
-import { motion, MotionConfig } from 'motion/react';
+import { motion, MotionConfig, type Variants } from 'motion/react';
 import SocialIcon from './SocialIcon';
 import type { Profile } from '../types';
 import AudioPlayer from './AudioPlayer';
@@ -7,12 +7,41 @@ import BackgroundEffects from './BackgroundEffects';
 import CustomCursor from './CustomCursor';
 import UsernameEffect from './UsernameEffect';
 
+const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 26, scale: 0.96 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.72,
+      ease: [0.16, 1, 0.3, 1],
+      staggerChildren: 0.065,
+      delayChildren: 0.08,
+    },
+  },
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.55,
+      ease: [0.16, 1, 0.3, 1],
+    },
+  },
+};
+
 export default function ProfileCard({
   profile: p,
   preview = false,
+  readyToReveal = true,
 }: {
   profile: Profile;
   preview?: boolean;
+  readyToReveal?: boolean;
 }) {
   const sceneRef = useRef<HTMLElement>(null);
   const style = {
@@ -27,7 +56,7 @@ export default function ProfileCard({
     p.cursorColorMode === 'custom' ? p.cursorColor || '#b6a2ff' : p.accent;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       <section ref={sceneRef} className="profile-scene" style={style}>
         {/* Background Image / Video */}
         {p.background && p.backgroundType === 'image' && (
@@ -70,9 +99,9 @@ export default function ProfileCard({
         {/* Profile Card Container */}
         <motion.article
           key={p.entrance ? 'animated' : 'static'}
-          initial={p.entrance ? { opacity: 0, y: 18 } : false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55 }}
+          variants={cardVariants}
+          initial={p.entrance ? 'hidden' : false}
+          animate={readyToReveal ? 'visible' : 'hidden'}
           className="profile-card"
           style={{
             background: `rgba(24,23,34,${p.opacity / 100})`,
@@ -82,28 +111,38 @@ export default function ProfileCard({
           }}
         >
           {/* Avatar */}
-          <div className="avatar" style={{ borderColor: p.accent }}>
+          <motion.div variants={itemVariants} className="avatar" style={{ borderColor: p.accent }}>
             {p.avatar ? (
               <img src={p.avatar} alt={`Foto ${p.name}`} />
             ) : (
               <span>{p.name.slice(0, 1).toUpperCase()}</span>
             )}
-          </div>
+          </motion.div>
 
-          {(p.tagline ?? 'MY LITTLE CORNER OF THE INTERNET') && <div className="tiny-label">{p.tagline ?? 'MY LITTLE CORNER OF THE INTERNET'}</div>}
+          {(p.tagline ?? 'MY LITTLE CORNER OF THE INTERNET') && (
+            <motion.div variants={itemVariants} className="tiny-label">
+              {p.tagline ?? 'MY LITTLE CORNER OF THE INTERNET'}
+            </motion.div>
+          )}
 
           {/* Username with optional effect */}
-          <UsernameEffect
-            name={p.name}
-            effect={p.nameEffect || 'none'}
-            accentColor={p.accent}
-          />
+          <motion.div variants={itemVariants} className="username-reveal-slot">
+            <UsernameEffect
+              name={p.name}
+              effect={p.nameEffect || 'none'}
+              accentColor={p.accent}
+            />
+          </motion.div>
 
-          {p.bio && <p className="bio">{p.bio}</p>}
-          {p.quote && <blockquote>"{p.quote}"</blockquote>}
+          {p.bio && (
+            <motion.p variants={itemVariants} className="bio">
+              {p.bio}
+            </motion.p>
+          )}
+          {p.quote && <motion.blockquote variants={itemVariants}>"{p.quote}"</motion.blockquote>}
 
           {/* Social Links */}
-          <div className="social-links">
+          <motion.div variants={itemVariants} className="social-links">
             {p.links.map((link, i) => (
               <a
                 className="social-icon-link"
@@ -117,11 +156,11 @@ export default function ProfileCard({
                 <SocialIcon url={link.url} label={link.label} />
               </a>
             ))}
-          </div>
+          </motion.div>
 
           {/* Custom Audio Player with Audio Visualizer */}
           {p.audio && (
-            <div className="music-player-wrapper">
+            <motion.div variants={itemVariants} className="music-player-wrapper">
               <AudioPlayer
                 src={p.audio}
                 title={p.songTitle || 'Soundtrack'}
@@ -130,7 +169,7 @@ export default function ProfileCard({
                 visualizerGlow={p.visualizerGlow ?? 60}
                 accentColor={p.accent}
               />
-            </div>
+            </motion.div>
           )}
         </motion.article>
 
