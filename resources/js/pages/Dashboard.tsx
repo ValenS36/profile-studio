@@ -678,9 +678,9 @@ export default function Dashboard({
                     />
                   </label>
                   <div className="intro-variant-card">
-                    <span className="intro-variant-badge">Variasi 3 — Kinetic Type Splash & Cyber-HUD Boot</span>
+                    <span className="intro-variant-badge">Variasi 3 — Neon Grid Beams & Minimal Welcome</span>
                     <p className="helper">
-                      Inspirasi Awwwards (Basement Studio & Holographik): grid koordinat & telemetry HUD di 4 sudut, kinetic typography 3-beat + scramble decode tagline, serta 2-layer diagonal broadcast wipe.
+                      Inspirasi Linear / Vercel / Aceternity UI: jalur grid gelap dengan aliran cahaya neon interaktif yang melintas & berbelok di garis grid, sekuens minimalis "Welcome" → "Click to continue" yang muncul dari bawahnya, serta 2-layer diagonal wipe.
                     </p>
                     <div className="intro-actions-row">
                       <Button type="button" variant="outline" onClick={triggerPreviewIntro}>
