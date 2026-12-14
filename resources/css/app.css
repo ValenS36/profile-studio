@@ -591,7 +591,7 @@
   border-color: rgba(255, 255, 255, 0.35);
 }
 
-/* V3: Neon Grid Beams & Minimal Welcome Reveal */
+/* V3: Backlit Purple Wall Grid & Minimal Welcome Reveal */
 .intro-v3-root {
   position: fixed;
   inset: 0;
@@ -602,7 +602,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #06070b;
+  background: #07070c;
 }
 .intro-v3-root.intro-contained {
   position: absolute;
@@ -616,14 +616,14 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(135deg, var(--intro-accent), #ffffff 175%);
+  background: linear-gradient(135deg, #5b21b6, #9333ea 65%, #c084fc 150%);
   will-change: clip-path;
 }
 .v3-curtain-main {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: #06070b;
+  background: #07070c;
   overflow: hidden;
   will-change: clip-path;
 }
@@ -640,8 +640,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--intro-accent) 14%, transparent) 0%, transparent 44%),
-    radial-gradient(ellipse at center, transparent 28%, rgba(5, 5, 9, 0.88) 100%);
+    radial-gradient(circle at 50% 50%, rgba(147, 51, 234, 0.11) 0%, transparent 46%),
+    radial-gradient(ellipse at center, transparent 30%, rgba(5, 4, 8, 0.9) 100%);
 }
 .v3-center-minimal {
   position: relative;
@@ -661,10 +661,10 @@
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.05;
-  color: #f8f7ff;
+  color: #f6f2ff;
   text-shadow:
-    0 0 36px color-mix(in srgb, var(--intro-accent) 42%, transparent),
-    0 0 12px rgba(255, 255, 255, 0.2);
+    0 0 34px rgba(168, 85, 247, 0.34),
+    0 0 12px rgba(255, 255, 255, 0.14);
 }
 .intro-contained .v3-welcome-title {
   font-size: clamp(1.85rem, 4.5vw, 2.7rem);
@@ -674,8 +674,8 @@
   height: 1px;
   margin-top: -4px;
   margin-bottom: 10px;
-  background: linear-gradient(90deg, transparent, var(--intro-accent), transparent);
-  box-shadow: 0 0 14px var(--intro-accent);
+  background: linear-gradient(90deg, transparent, var(--v3-purple-soft), transparent);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
   transform-origin: center;
 }
 .intro-contained .v3-emerge-seam {
@@ -693,7 +693,7 @@
   font-weight: 450;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(240, 237, 255, 0.86);
+  color: rgba(237, 229, 255, 0.84);
   transition: color 0.25s ease, letter-spacing 0.25s ease !important;
 }
 .intro-contained .v3-continue-text {
@@ -709,16 +709,16 @@
 }
 .v3-continue-glow {
   display: inline-block;
-  animation: v3ContinuePulse 2.4s ease-in-out infinite;
+  animation: v3ContinuePulse 2.6s ease-in-out infinite;
 }
 @keyframes v3ContinuePulse {
   0%, 100% {
-    opacity: 0.72;
-    text-shadow: 0 0 8px color-mix(in srgb, var(--intro-accent) 25%, transparent);
+    opacity: 0.68;
+    text-shadow: 0 0 8px rgba(168, 85, 247, 0.24);
   }
   50% {
-    opacity: 1;
-    text-shadow: 0 0 18px color-mix(in srgb, var(--intro-accent) 60%, transparent);
+    opacity: 0.98;
+    text-shadow: 0 0 16px rgba(192, 132, 252, 0.48);
   }
 }
 

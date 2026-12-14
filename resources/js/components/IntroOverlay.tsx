@@ -17,6 +17,15 @@ export interface IntroOverlayProps {
 type Phase = 'welcome' | 'ready' | 'exiting';
 type Point = { x: number; y: number };
 
+interface AmbientPool {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  phase: number;
+}
+
 interface GridBeam {
   x: number;
   y: number;
@@ -39,6 +48,13 @@ interface JunctionFlare {
 const DIR_X = [1, 0, -1, 0] as const;
 const DIR_Y = [0, 1, 0, -1] as const;
 
+function pickPurpleTone(): string {
+  const roll = Math.random();
+  if (roll < 0.45) return '#9333ea'; // Rich violet-purple
+  if (roll < 0.8) return '#a855f7'; // Soft luminous purple
+  return '#7c3aed'; // Deep royal violet
+}
+
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '').trim();
   if (clean.length === 3) {
@@ -56,7 +72,7 @@ function hexToRgba(hex: string, alpha: number): string {
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
   }
-  return `rgba(182, 162, 255, ${alpha})`;
+  return `rgba(168, 85, 247, ${alpha})`;
 }
 
 function trimPolyline(points: Point[], maxLen: number): void {
@@ -87,7 +103,6 @@ function trimPolyline(points: Point[], maxLen: number): void {
 export default function IntroOverlay({
   onEnter,
   onRevealStart,
-  accentColor = '#b6a2ff',
   contained = false,
 }: IntroOverlayProps) {
   const [phase, setPhase] = useState<Phase>('welcome');
@@ -152,7 +167,7 @@ export default function IntroOverlay({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [contained, triggerExit]);
 
-  // Canvas 2D Neon Grid & Traveling Circuit Light Beams (single RAF loop, zero per-frame React state)
+  // Canvas 2D Backlit Matte Wall + Hidden Mild Purple Light Pipeline
   useEffect(() => {
     const container = rootRef.current;
     const canvas = canvasRef.current;
@@ -161,23 +176,54 @@ export default function IntroOverlay({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const wallCanvas = document.createElement('canvas');
+    const wallCtx = wallCanvas.getContext('2d');
+    if (!wallCtx) return;
+
     let width = container.clientWidth || window.innerWidth;
     let height = container.clientHeight || window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let gridSize = contained || width < 640 ? 32 : 44;
+    let gridSize = contained || width < 640 ? 34 : 48;
+    let seamWidth = contained || width < 640 ? 1.4 : 1.8;
     let offsetX = (width * 0.5) % gridSize;
     let offsetY = (height * 0.5) % gridSize;
+
+    const rebuildWallMask = () => {
+      wallCanvas.width = canvas.width;
+      wallCanvas.height = canvas.height;
+      wallCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wallCtx.clearRect(0, 0, width, height);
+
+      for (let x = offsetX - gridSize; x <= width + gridSize; x += gridSize) {
+        for (let y = offsetY - gridSize; y <= height + gridSize; y += gridSize) {
+          const tx = Math.round(x + seamWidth * 0.5);
+          const ty = Math.round(y + seamWidth * 0.5);
+          const tw = Math.max(1, Math.round(gridSize - seamWidth));
+          const th = Math.max(1, Math.round(gridSize - seamWidth));
+
+          wallCtx.fillStyle = '#07070c';
+          wallCtx.fillRect(tx, ty, tw, th);
+
+          // Ultra-subtle recessed architectural panel bevel
+          wallCtx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+          wallCtx.lineWidth = 1;
+          wallCtx.strokeRect(tx + 0.5, ty + 0.5, Math.max(0, tw - 1), Math.max(0, th - 1));
+        }
+      }
+    };
 
     const syncMetrics = () => {
       const rect = container.getBoundingClientRect();
       width = Math.max(1, rect.width || window.innerWidth);
       height = Math.max(1, rect.height || window.innerHeight);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      gridSize = contained || width < 640 ? 32 : 44;
+      gridSize = contained || width < 640 ? 34 : 48;
+      seamWidth = contained || width < 640 ? 1.4 : 1.8;
       offsetX = (width * 0.5) % gridSize;
       offsetY = (height * 0.5) % gridSize;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
+      rebuildWallMask();
     };
 
     syncMetrics();
@@ -189,14 +235,29 @@ export default function IntroOverlay({
     const pickCols = () => Math.max(2, Math.floor((width - offsetX) / gridSize));
     const pickRows = () => Math.max(2, Math.floor((height - offsetY) / gridSize));
 
+    // Slow drifting ambient purple backlight pools behind the wall
+    const poolCount = contained || width < 640 ? 2 : 3;
+    const pools: AmbientPool[] = Array.from({ length: poolCount }, (_, i) => {
+      const angle = (i / poolCount) * Math.PI * 2 + Math.random();
+      const speed = 14 + Math.random() * 12;
+      return {
+        x: width * (0.2 + Math.random() * 0.6),
+        y: height * (0.2 + Math.random() * 0.6),
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: (contained ? 0.68 : 1) * (150 + Math.random() * 90),
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
+
     const createBeam = (prewarm: boolean): GridBeam => {
       const cols = pickCols();
       const rows = pickRows();
       const dir = Math.floor(Math.random() * 4) as 0 | 1 | 2 | 3;
       const lenScale = contained ? 0.7 : 1;
-      const maxLen = (95 + Math.random() * 100) * lenScale;
-      const speed = 125 + Math.random() * 110;
-      const tone = Math.random() < 0.8 ? accentColor : '#e4deff';
+      const maxLen = (120 + Math.random() * 110) * lenScale;
+      const speed = 78 + Math.random() * 67;
+      const tone = pickPurpleTone();
       const alpha = 0.65 + Math.random() * 0.35;
 
       let x = offsetX;
@@ -207,7 +268,7 @@ export default function IntroOverlay({
         const r = Math.floor(Math.random() * rows);
         x = offsetX + c * gridSize;
         y = offsetY + r * gridSize;
-        const tailLen = maxLen * 0.65;
+        const tailLen = maxLen * 0.7;
         return {
           x,
           y,
@@ -225,19 +286,15 @@ export default function IntroOverlay({
       }
 
       if (dir === 0) {
-        // Enter from left edge moving right
         x = offsetX - gridSize;
         y = offsetY + Math.floor(Math.random() * rows) * gridSize;
       } else if (dir === 2) {
-        // Enter from right edge moving left
         x = offsetX + (cols + 1) * gridSize;
         y = offsetY + Math.floor(Math.random() * rows) * gridSize;
       } else if (dir === 1) {
-        // Enter from top edge moving down
         x = offsetX + Math.floor(Math.random() * cols) * gridSize;
         y = offsetY - gridSize;
       } else {
-        // Enter from bottom edge moving up
         x = offsetX + Math.floor(Math.random() * cols) * gridSize;
         y = offsetY + (rows + 1) * gridSize;
       }
@@ -258,7 +315,7 @@ export default function IntroOverlay({
       };
     };
 
-    const beamCount = contained || width < 640 ? 8 : 14;
+    const beamCount = contained || width < 640 ? 6 : 10;
     const beams: GridBeam[] = Array.from({ length: beamCount }, (_, i) =>
       createBeam(i < Math.ceil(beamCount / 2))
     );
@@ -267,41 +324,59 @@ export default function IntroOverlay({
     let lastTime = performance.now();
     let rafId = 0;
 
+    const buildBeamPath = (pts: Point[]) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+    };
+
     const frame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
+      // ─── PASS 1: Resting Dark Purple Seam Base ───
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#120e1e';
+      ctx.fillRect(0, 0, width, height);
 
-      // 1. Symmetrical Orthogonal Background Grid + Subtle Junction Dots
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = offsetX; x <= width; x += gridSize) {
-        const px = Math.floor(x) + 0.5;
-        ctx.moveTo(px, 0);
-        ctx.lineTo(px, height);
-      }
-      for (let y = offsetY; y <= height; y += gridSize) {
-        const py = Math.floor(y) + 0.5;
-        ctx.moveTo(0, py);
-        ctx.lineTo(width, py);
-      }
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.085)';
-      for (let x = offsetX; x <= width; x += gridSize) {
-        const px = Math.floor(x) + 0.5;
-        for (let y = offsetY; y <= height; y += gridSize) {
-          const py = Math.floor(y) + 0.5;
-          ctx.fillRect(px - 0.6, py - 0.6, 1.2, 1.2);
-        }
-      }
-
-      // 2. Update & Draw Traveling Neon Light Beams Along Grid Lines
+      // ─── PASS 2: Hidden Mild Purple Backlight Sources (Behind the Wall) ───
       ctx.globalCompositeOperation = 'lighter';
-      const speedMult = exitingRef.current ? 1.85 : 1;
+
+      // 2A. Slow drifting ambient purple pools behind panels
+      for (const pool of pools) {
+        pool.phase += dt * 0.9;
+        pool.x += pool.vx * dt;
+        pool.y += pool.vy * dt;
+
+        if (pool.x < -pool.radius) pool.x = width + pool.radius;
+        if (pool.x > width + pool.radius) pool.x = -pool.radius;
+        if (pool.y < -pool.radius) pool.y = height + pool.radius;
+        if (pool.y > height + pool.radius) pool.y = -pool.radius;
+
+        const breathe = 0.85 + 0.15 * Math.sin(pool.phase);
+        const poolGrad = ctx.createRadialGradient(
+          pool.x,
+          pool.y,
+          0,
+          pool.x,
+          pool.y,
+          pool.radius * breathe
+        );
+        poolGrad.addColorStop(0, 'rgba(124, 58, 237, 0.22)');
+        poolGrad.addColorStop(0.5, 'rgba(147, 51, 234, 0.08)');
+        poolGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
+        ctx.fillStyle = poolGrad;
+        ctx.beginPath();
+        ctx.arc(pool.x, pool.y, pool.radius * breathe, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2B. Grid-guided purple light streams traveling behind seams
+      const speedMult = exitingRef.current ? 1.6 : 1;
 
       for (let bIdx = 0; bIdx < beams.length; bIdx++) {
         const beam = beams[bIdx];
@@ -312,7 +387,6 @@ export default function IntroOverlay({
             beam.x += DIR_X[beam.dir] * beam.distToNode;
             beam.y += DIR_Y[beam.dir] * beam.distToNode;
 
-            // Snap cleanly to grid intersection
             beam.x = offsetX + Math.round((beam.x - offsetX) / gridSize) * gridSize;
             beam.y = offsetY + Math.round((beam.y - offsetY) / gridSize) * gridSize;
 
@@ -320,14 +394,13 @@ export default function IntroOverlay({
             step -= beam.distToNode;
             beam.distToNode = gridSize;
 
-            // Occasional 90-degree circuit turn inside visible viewport
             const inBounds =
               beam.x > gridSize &&
               beam.x < width - gridSize &&
               beam.y > gridSize &&
               beam.y < height - gridSize;
 
-            if (inBounds && Math.random() < 0.24) {
+            if (inBounds && Math.random() < 0.26) {
               beam.dir = ((beam.dir + (Math.random() < 0.5 ? 1 : 3)) % 4) as 0 | 1 | 2 | 3;
               beam.points.push({ x: beam.x, y: beam.y });
               if (flares.length < 24) {
@@ -360,77 +433,93 @@ export default function IntroOverlay({
         const head = beam.points[beam.points.length - 1];
         if (!tail || !head) continue;
 
-        const buildStrokePath = () => {
-          ctx.beginPath();
-          ctx.moveTo(beam.points[0].x, beam.points[0].y);
-          for (let i = 1; i < beam.points.length; i++) {
-            ctx.lineTo(beam.points[i].x, beam.points[i].y);
-          }
-        };
+        const softGrad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        softGrad.addColorStop(0, hexToRgba(beam.tone, 0));
+        softGrad.addColorStop(0.35, hexToRgba(beam.tone, 0.35 * beam.alpha));
+        softGrad.addColorStop(0.8, hexToRgba(beam.tone, 0.9 * beam.alpha));
+        softGrad.addColorStop(1, hexToRgba(beam.tone, 0.55 * beam.alpha));
 
-        const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        grad.addColorStop(0.35, hexToRgba(beam.tone, 0.32 * beam.alpha));
-        grad.addColorStop(0.85, hexToRgba(beam.tone, 0.95 * beam.alpha));
-        grad.addColorStop(1, `rgba(255, 255, 255, ${beam.alpha})`);
+        const coreGrad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        coreGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
+        coreGrad.addColorStop(0.45, hexToRgba('#c084fc', 0.35 * beam.alpha));
+        coreGrad.addColorStop(0.84, hexToRgba('#c084fc', 0.78 * beam.alpha));
+        coreGrad.addColorStop(1, hexToRgba('#c084fc', 0.45 * beam.alpha));
 
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Pass 1: Soft outer neon tube glow
-        buildStrokePath();
-        ctx.strokeStyle = grad;
-        ctx.globalAlpha = 0.28;
-        ctx.lineWidth = 5.5;
+        // Wide behind-wall glow spills naturally into neighboring perpendicular seams
+        buildBeamPath(beam.points);
+        ctx.strokeStyle = softGrad;
+        ctx.globalAlpha = 0.26;
+        ctx.lineWidth = 28;
         ctx.stroke();
 
-        // Pass 2: Mid neon halo
-        buildStrokePath();
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 2.8;
+        // Mid behind-wall purple glow
+        buildBeamPath(beam.points);
+        ctx.strokeStyle = softGrad;
+        ctx.globalAlpha = 0.48;
+        ctx.lineWidth = 10;
         ctx.stroke();
 
-        // Pass 3: Razor-sharp bright neon core
-        buildStrokePath();
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 1.3;
+        // Soft lavender seam-aligned core (mild peak, no harsh laser white dot)
+        buildBeamPath(beam.points);
+        ctx.strokeStyle = coreGrad;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 3;
         ctx.stroke();
-
-        // Leading head radial spark + crisp white dot
-        const headGlow = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 9);
-        headGlow.addColorStop(0, `rgba(255, 255, 255, ${0.95 * beam.alpha})`);
-        headGlow.addColorStop(0.45, hexToRgba(beam.tone, 0.45 * beam.alpha));
-        headGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = headGlow;
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, 9, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = `rgba(255, 255, 255, ${beam.alpha})`;
-        ctx.beginPath();
-        ctx.arc(head.x, head.y, 1.4, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // 3. Intersection Turn Spark Flares
+      // 2C. Soft behind-wall corner glow where streams turn
       for (let i = flares.length - 1; i >= 0; i--) {
         const f = flares[i];
-        f.life -= dt / 0.45;
+        f.life -= dt / 0.65;
         if (f.life <= 0) {
           flares.splice(i, 1);
           continue;
         }
-        const radius = 3 + (1 - f.life) * 11;
+        const radius = 14 + (1 - f.life) * 18;
         const flareGrad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, radius);
-        flareGrad.addColorStop(0, hexToRgba(f.tone, f.life * 0.55));
-        flareGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        flareGrad.addColorStop(0, hexToRgba(f.tone, f.life * 0.38));
+        flareGrad.addColorStop(1, hexToRgba(f.tone, 0));
+        ctx.globalAlpha = 1;
         ctx.fillStyle = flareGrad;
         ctx.beginPath();
         ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      // ─── PASS 3: Wall Occlusion Blit (Opaque Matte Panels Sit In Front of the Light!) ───
       ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(wallCanvas, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // ─── PASS 4: Ultra-Mild Wall-Surface Mist Spill Along Slit Edges ───
+      ctx.globalCompositeOperation = 'screen';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const beam of beams) {
+        const tail = beam.points[0];
+        const head = beam.points[beam.points.length - 1];
+        if (!tail || !head) continue;
+
+        const mistGrad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        mistGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        mistGrad.addColorStop(0.55, hexToRgba('#a855f7', 0.75 * beam.alpha));
+        mistGrad.addColorStop(0.88, hexToRgba('#c084fc', 0.9 * beam.alpha));
+        mistGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+
+        buildBeamPath(beam.points);
+        ctx.strokeStyle = mistGrad;
+        ctx.globalAlpha = 0.085;
+        ctx.lineWidth = 14;
+        ctx.stroke();
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       rafId = requestAnimationFrame(frame);
     };
 
@@ -441,7 +530,7 @@ export default function IntroOverlay({
       ro?.disconnect();
       window.removeEventListener('resize', syncMetrics);
     };
-  }, [accentColor, contained]);
+  }, [contained]);
 
   const wipeClipIdle = 'polygon(-20% 0%, 120% 0%, 120% 100%, 0% 100%)';
   const wipeClipExit = 'polygon(100% 0%, 120% 0%, 120% 100%, 120% 100%)';
@@ -453,7 +542,13 @@ export default function IntroOverlay({
         className={`intro-overlay intro-v3-root${contained ? ' intro-contained' : ''}${
           phase === 'exiting' ? ' is-exiting' : ''
         }`}
-        style={{ '--intro-accent': accentColor } as CSSProperties}
+        style={
+          {
+            '--v3-purple': '#a855f7',
+            '--v3-purple-deep': '#7c3aed',
+            '--v3-purple-soft': '#c084fc',
+          } as CSSProperties
+        }
         onClick={triggerExit}
         onKeyDown={(e) => {
           if (contained && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) {
@@ -465,7 +560,7 @@ export default function IntroOverlay({
         tabIndex={0}
         aria-label="Welcome — Click to continue"
       >
-        {/* Layer A: Trailing Accent Diagonal Broadcast Wipe */}
+        {/* Layer A: Trailing Mild Purple Diagonal Broadcast Wipe */}
         <motion.div
           className="v3-wipe-accent"
           initial={{ clipPath: wipeClipIdle }}
@@ -478,7 +573,7 @@ export default function IntroOverlay({
           aria-hidden="true"
         />
 
-        {/* Layer B: Dark Obsidian Curtain + Orthogonal Neon Grid Beams + Edge Vignette */}
+        {/* Layer B: Matte Dark Wall Curtain + Backlit Purple Seams + Soft Vignette */}
         <motion.div
           className="v3-curtain-main"
           initial={{ clipPath: wipeClipIdle }}
@@ -494,7 +589,7 @@ export default function IntroOverlay({
           <div className="v3-vignette" />
         </motion.div>
 
-        {/* Layer C: Ultra-Minimal Center Typography ("Welcome" -> shifts up -> "Click to continue") */}
+        {/* Layer C: Minimal Center Typography ("Welcome" -> shifts up -> "Click to continue") */}
         <motion.div
           className="v3-center-minimal"
           animate={
@@ -526,7 +621,7 @@ export default function IntroOverlay({
           <motion.div
             className="v3-emerge-seam"
             initial={{ scaleX: 0, opacity: 0 }}
-            animate={phase === 'ready' ? { scaleX: 1, opacity: 0.7 } : { scaleX: 0, opacity: 0 }}
+            animate={phase === 'ready' ? { scaleX: 1, opacity: 0.68 } : { scaleX: 0, opacity: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             aria-hidden="true"
           />
