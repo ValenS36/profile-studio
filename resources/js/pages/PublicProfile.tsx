@@ -5,7 +5,13 @@ import IntroOverlay from '../components/IntroOverlay';
 import type { Profile } from '../types';
 
 export default function PublicProfile({ profile }: { profile: Profile | null }) {
-  const [showIntro, setShowIntro] = useState(profile?.introEnabled ?? false);
+  const forcePreview =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('intro') === 'preview';
+  const initialIntro = Boolean(profile?.introEnabled) || forcePreview;
+
+  const [showIntro, setShowIntro] = useState(initialIntro);
+  const [revealStarted, setRevealStarted] = useState(!initialIntro);
 
   if (!profile) {
     return (
@@ -23,12 +29,25 @@ export default function PublicProfile({ profile }: { profile: Profile | null }) 
   return (
     <>
       <Head title={profile.name || 'Profile'} />
-      <div className={showIntro ? 'public-profile-root is-intro-active' : 'public-profile-root'}>
-        <ProfileCard profile={profile} />
+      <div
+        className={
+          showIntro && !revealStarted
+            ? 'public-profile-root is-intro-active'
+            : 'public-profile-root is-intro-revealed'
+        }
+      >
+        <ProfileCard profile={profile} readyToReveal={revealStarted} />
         {showIntro && (
           <IntroOverlay
+            onRevealStart={() => setRevealStarted(true)}
             onEnter={() => setShowIntro(false)}
             accentColor={profile.accent}
+            backgroundColor={profile.backgroundColor}
+            name={profile.name}
+            tagline={profile.tagline}
+            songTitle={profile.songTitle}
+            hasAudio={Boolean(profile.audio)}
+            avatar={profile.avatar}
           />
         )}
       </div>

@@ -21,8 +21,10 @@ import {
   ArrowUp,
   ArrowDown,
   Crop,
+  RotateCcw,
 } from 'lucide-react';
 import ProfileCard from '../components/ProfileCard';
+import IntroOverlay from '../components/IntroOverlay';
 import ImageCropperModal from '../components/ImageCropperModal';
 import { Button } from '../components/ui/button';
 import type { Profile } from '../types';
@@ -55,6 +57,17 @@ export default function Dashboard({
   const [tab, setTab] = useState('profile');
   const [mobile, setMobile] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  // Live intro preview state
+  const [previewIntroOpen, setPreviewIntroOpen] = useState(false);
+  const [previewIntroKey, setPreviewIntroKey] = useState(0);
+  const [previewRevealed, setPreviewRevealed] = useState(true);
+
+  const triggerPreviewIntro = () => {
+    setPreviewRevealed(false);
+    setPreviewIntroKey((k) => k + 1);
+    setPreviewIntroOpen(true);
+  };
 
   // Avatar cropping state
   const [showCropper, setShowCropper] = useState(false);
@@ -655,7 +668,7 @@ export default function Dashboard({
                     <span>
                       Aktifkan Animasi Masuk
                       <small>
-                        Tampilkan layar pembuka dengan blur background dan tombol "Click here to enter" saat pengunjung pertama kali membuka profil publik.
+                        Tampilkan sekuens pembuka motion graphic saat pengunjung pertama kali membuka profil publik.
                       </small>
                     </span>
                     <input
@@ -664,9 +677,27 @@ export default function Dashboard({
                       onChange={(e) => form.setData('introEnabled', e.target.checked)}
                     />
                   </label>
-                  <p className="helper">
-                    Saat diaktifkan, pengunjung akan melihat background yang blur dengan ikon brand di tengah. Setelah mengklik, blur akan hilang dengan transisi halus dan profil lengkap ditampilkan. Animasi ini hanya muncul di halaman profil publik, bukan di preview dashboard.
-                  </p>
+                  <div className="intro-variant-card">
+                    <span className="intro-variant-badge">Variasi 2 — Geometric Aperture & Monogram Draw</span>
+                    <p className="helper">
+                      Inspirasi Awwwards (Zajno & Active Theory): cincin optik SVG dengan pathLength draw real-time, portal lensa tembus pandang di tengah, dan transisi ekspansi aperture sinematik.
+                    </p>
+                    <div className="intro-actions-row">
+                      <Button type="button" variant="outline" onClick={triggerPreviewIntro}>
+                        <Play size={15} />
+                        Putar Preview Animasi Masuk
+                      </Button>
+                      <a
+                        href="/?intro=preview"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="button outline"
+                      >
+                        Buka Fullscreen Preview
+                        <ExternalLink size={14} />
+                      </a>
+                    </div>
+                  </div>
                 </>
               )}
 
@@ -836,6 +867,15 @@ export default function Dashboard({
               </span>
               <div>
                 <button
+                  type="button"
+                  aria-label="Putar preview animasi masuk"
+                  title="Preview Animasi Masuk"
+                  className={previewIntroOpen ? 'selected' : ''}
+                  onClick={triggerPreviewIntro}
+                >
+                  <RotateCcw size={15} />
+                </button>
+                <button
                   aria-label="Preview desktop"
                   className={!mobile ? 'selected' : ''}
                   onClick={() => setMobile(false)}
@@ -852,8 +892,27 @@ export default function Dashboard({
               </div>
             </div>
 
-            <div className={mobile ? 'preview-frame mobile' : 'preview-frame'}>
-              <ProfileCard profile={preview} preview />
+            <div
+              className={`preview-frame${mobile ? ' mobile' : ''}${
+                previewIntroOpen && !previewRevealed ? ' is-intro-active' : ''
+              }`}
+            >
+              <ProfileCard profile={preview} preview readyToReveal={previewRevealed} />
+              {previewIntroOpen && (
+                <IntroOverlay
+                  key={previewIntroKey}
+                  contained
+                  onRevealStart={() => setPreviewRevealed(true)}
+                  onEnter={() => setPreviewIntroOpen(false)}
+                  accentColor={preview.accent}
+                  backgroundColor={preview.backgroundColor}
+                  name={preview.name}
+                  tagline={preview.tagline}
+                  songTitle={preview.songTitle}
+                  hasAudio={Boolean(preview.audio)}
+                  avatar={preview.avatar}
+                />
+              )}
             </div>
 
             <p className="preview-note">
