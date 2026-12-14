@@ -678,9 +678,9 @@ export default function Dashboard({
                     />
                   </label>
                   <div className="intro-variant-card">
-                    <span className="intro-variant-badge">Variasi 3 — Backlit Purple Wall Grid & Minimal Welcome</span>
+                    <span className="intro-variant-badge">Variasi 3 — Backlit Purple Wall Grid & Multilingual Welcome</span>
                     <p className="helper">
-                      Efek cahaya ungu lembut dari balik panel dinding gelap yang berpendar halus melalui celah garis grid, dipadukan sekuens "Welcome" → "Click to continue" yang muncul dari bawahnya serta 2-layer diagonal wipe.
+                      Efek cahaya ungu lembut dari balik panel dinding gelap yang berpendar halus melalui celah garis grid, dipadukan efek ketikan sapaan multibahasa ("Welcome" → "Selamat Datang" → bahasa lainnya), "Click to continue" yang muncul dari bawahnya, serta 2-layer diagonal wipe.
                     </p>
                     <div className="intro-actions-row">
                       <Button type="button" variant="outline" onClick={triggerPreviewIntro}>

@@ -48,6 +48,17 @@ interface JunctionFlare {
 const DIR_X = [1, 0, -1, 0] as const;
 const DIR_Y = [0, 1, 0, -1] as const;
 
+const GREETINGS = [
+  'Welcome',
+  'Selamat Datang',
+  'Bienvenue',
+  'Bienvenido',
+  'Willkommen',
+  'Benvenuto',
+  'ようこそ',
+  '환영합니다',
+] as const;
+
 function pickPurpleTone(): string {
   const roll = Math.random();
   if (roll < 0.45) return '#9333ea'; // Rich violet-purple
@@ -106,6 +117,10 @@ export default function IntroOverlay({
   contained = false,
 }: IntroOverlayProps) {
   const [phase, setPhase] = useState<Phase>('welcome');
+  const [greetingIdx, setGreetingIdx] = useState(0);
+  const [typedText, setTypedText] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isPausedCaret, setIsPausedCaret] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -117,7 +132,7 @@ export default function IntroOverlay({
   onEnterRef.current = onEnter;
   onRevealStartRef.current = onRevealStart;
 
-  // Transition "Welcome" (center) -> "Welcome" shifts up + "Click to continue" emerges after 1.0s
+  // Transition "Welcome" (center) -> shifts up + "Click to continue" emerges after 1.0s
   useEffect(() => {
     const readyTimer = window.setTimeout(() => {
       setPhase((prev) => (prev === 'welcome' ? 'ready' : prev));
@@ -128,6 +143,45 @@ export default function IntroOverlay({
       timersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  // Multilingual typewriter loop: "Welcome" -> pause -> backspace -> "Selamat Datang" -> ...
+  useEffect(() => {
+    if (phase === 'exiting') return;
+
+    const currentWord = GREETINGS[greetingIdx];
+    let delay = 78;
+    let timer = 0;
+
+    if (!isDeleting) {
+      if (typedText.length < currentWord.length) {
+        setIsPausedCaret(false);
+        delay = typedText.length === 0 ? 80 : 78;
+        timer = window.setTimeout(() => {
+          setTypedText(currentWord.slice(0, typedText.length + 1));
+        }, delay);
+      } else {
+        setIsPausedCaret(true);
+        timer = window.setTimeout(() => {
+          setIsDeleting(true);
+        }, 2200);
+      }
+    } else {
+      if (typedText.length > 0) {
+        setIsPausedCaret(false);
+        timer = window.setTimeout(() => {
+          setTypedText(currentWord.slice(0, typedText.length - 1));
+        }, 42);
+      } else {
+        setIsPausedCaret(true);
+        timer = window.setTimeout(() => {
+          setIsDeleting(false);
+          setGreetingIdx((i) => (i + 1) % GREETINGS.length);
+        }, 320);
+      }
+    }
+
+    return () => window.clearTimeout(timer);
+  }, [phase, greetingIdx, typedText, isDeleting]);
 
   const triggerExit = useCallback(() => {
     if (triggeredRef.current) return;
@@ -615,7 +669,11 @@ export default function IntroOverlay({
               y: { duration: 0.72, ease: [0.16, 1, 0.3, 1] },
             }}
           >
-            Welcome
+            <span className="v3-welcome-text">{typedText}</span>
+            <span
+              className={`v3-type-caret${isPausedCaret ? ' is-blinking' : ''}`}
+              aria-hidden="true"
+            />
           </motion.h2>
 
           <motion.div
